@@ -115,7 +115,7 @@ function drawMap(steps){
     html:`<div class="pin" style="width:22px;height:22px"><i>${i+1}</i></div>`})}).addTo(map));
 }
 
-fetch('https://api.routeme.io/routes/' + encodeURIComponent(id))
+fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encodeURIComponent(id))
   .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); })
   .then(render)
   .catch(e => {
