@@ -109,7 +109,7 @@ function drawMap(steps){
     {attribution:'© OpenStreetMap © CARTO', crossOrigin:true}).addTo(map);
   if (!pts.length) return map.setView([39, 35], 5);
   map.fitBounds(pts, {padding:[28,28], maxZoom:17});
-  map.setZoom(map.getZoom() - 0.5, {animate:false});
+  map.setZoom(map.getZoom() + 0.5, {animate:false});
   L.polyline(pts, {color:'#000', weight:2.5}).addTo(map);
   pts.forEach((p, i) => L.marker(p, {interactive:false, icon:L.divIcon({
     className:'', iconSize:[24,32], iconAnchor:[12,32],
