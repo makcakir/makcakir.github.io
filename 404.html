@@ -26,8 +26,6 @@ header{display:flex;align-items:center;gap:11px;margin-bottom:16px}
 .media.only{aspect-ratio:5/4;grid-template-columns:minmax(0,1fr)}
 .media>*{width:100%;height:100%;min-width:0;min-height:0;object-fit:cover;border-radius:18px;overflow:hidden}
 #map{z-index:0;background:#f4f2ec}
-.pin{background:var(--brand);color:#fff;font-weight:600;font-size:11px;display:grid;place-items:center;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
-.pin i{font-style:normal;transform:rotate(45deg)}
 .leaflet-control-attribution{font-size:8px}
 h1{font-size:22px;margin-top:18px}
 #desc{font-size:15px;line-height:1.35;margin-top:4px;overflow-wrap:anywhere;white-space:pre-line}
@@ -103,15 +101,27 @@ function render(r){
 function drawMap(steps){
   // API order is [longitude, latitude]; Leaflet wants the reverse
   const pts = steps.map(s => [s.place.location[1], s.place.location[0]]);
-  const map = L.map('map', {zoomControl:false, dragging:false, scrollWheelZoom:false,
-    doubleClickZoom:false, touchZoom:false, boxZoom:false, keyboard:false, zoomSnap:.25});
-  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5u5e_1_22da19ad0efe2397c8442ac3',
-    {attribution:'© OpenStreetMap © CARTO', crossOrigin:true}).addTo(map);
+  const map = L.map('map', {zoomControl:false, dragging:false, scrollWheelZoom:false, doubleClickZoom:false, touchZoom:false, boxZoom:false, keyboard:false, zoomSnap:.25});
+  map.attributionControl.setPrefix(false);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png?key=cb1_5u5e_1_22da19ad0efe2397c8442ac3', {attribution:'© OpenStreetMap © CARTO', crossOrigin:true}).addTo(map);
   if (!pts.length) return map.setView([39, 35], 5);
-  map.fitBounds(pts, {padding:[28,28], maxZoom:17});
-  map.setZoom(map.getZoom() + 0.5, {animate:false});
-  L.polyline(pts, {color:'#000', weight:2.5}).addTo(map);
-  pts.forEach((p, i) => L.marker(p, {interactive:false, icon:L.divIcon({
+  map.fitBounds(pts, {paddingTopLeft:[28,40], paddingBottomRight:[28,20], maxZoom:17});
+  map.setZoom(map.getZoom() - 0.5, {animate:false}); // use a bigger number to zoom out more
+  // Nudge pins that would overlap at this zoom until they are GAP pixels apart
+  const GAP = 19;
+  const px = pts.map(p => map.latLngToContainerPoint(p));
+  for (let n = 0; n < 50; n++)
+    for (let i = 1; i < px.length; i++)
+      for (let j = 0; j < i; j++) {
+        const d = px[i].subtract(px[j]), dist = Math.hypot(d.x, d.y);
+        if (dist >= GAP) continue;
+        const push = (dist ? L.point(d.x / dist, d.y / dist) : L.point(1, 0)).multiplyBy((GAP - dist) / 2);
+        px[i] = px[i].add(push);
+        px[j] = px[j].subtract(push);
+      }
+  const spots = px.map(p => map.containerPointToLatLng(p));
+  L.polyline(spots, {color:'#000', weight:2.5}).addTo(map);
+  spots.forEach((p, i) => L.marker(p, {interactive:false, icon:L.divIcon({
     className:'', iconSize:[18,24], iconAnchor:[9,24],
     html:`<svg width="18" height="24" viewBox="0.117 0 23.766 31.383" style="display:block">
       <path fill="#EB5A43" d="M23.883 12.152C23.883 20.297 15.066 28.906 12.621 31.137C12.262 31.465 11.738 31.465 11.379 31.137C8.934 28.906 0.117 20.297 0.117 12.152C0.117 5.441 5.438 0 12 0C18.563 0 23.883 5.441 23.883 12.152Z"/>
@@ -126,7 +136,8 @@ fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encodeURIC
     console.error(e);
     $('card').hidden = true;
     $('status').hidden = false;
-    $('status').textContent = 'Rota yüklenemedi. Bağlantıyı kontrol edip sayfayı yenileyin.';
+    $('status').textContent = id ? 'Rota yüklenemedi. Bağlantıyı kontrol edip sayfayı yenileyin.'
+      : 'Rota bulunamadı. Bağlantıyı kontrol edin.';
   });
 </script>
 </body>
