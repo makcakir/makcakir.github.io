@@ -115,9 +115,7 @@ function drawMap(steps){
     html:`<div class="pin" style="width:22px;height:22px"><i>${i+1}</i></div>`})}).addTo(map));
 }
 
-// localhost uses serve.py as a proxy
-const API = location.hostname === 'localhost' ? '' : 'https://api.routeme.io';
-(id ? fetch(API + '/routes/' + encodeURIComponent(id)) : Promise.reject(new Error('no route id')))
+fetch('https://api.routeme.io/routes/' + encodeURIComponent(id))
   .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); })
   .then(render)
   .catch(e => {
