@@ -55,8 +55,10 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 #lang button{border:0;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:700;background:none;color:#8a8a8e;cursor:pointer}
 #lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
 main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
-#desc:not(.open){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#more{display:block;border:0;background:none;padding:2px 0;font:600 15px inherit;font-family:inherit;color:var(--muted);cursor:pointer}
+#desc{display:none!important}
+#preview{font-size:15px;line-height:1.35;margin-top:4px;overflow-wrap:anywhere;white-space:pre-line}
+#preview.can-toggle{cursor:pointer}
+#preview button{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--ink);cursor:pointer}
 [hidden]{display:none!important}
 #lang{position:relative}
 #lang::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:40px;border-radius:99px;background:var(--brand);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
@@ -101,7 +103,7 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
   <div class="media" id="media"><div id="map"></div></div>
   <h1 id="title"></h1>
   <p id="desc"></p>
-  <button id="more" type="button" hidden></button>
+  <p id="preview"></p>
   <p id="meta"></p>
  </article>
 </div>
@@ -334,16 +336,48 @@ else fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encod
     fail(e.status === 404 ? NOT_FOUND : 'loadError');
   });
 
-// "more" appears only when the description does not fit in two lines
-function updateMore(){
-  const desc = $('desc'), button = $('more'), open = desc.classList.contains('open');
-  button.textContent = lang === 'tr' ? (open ? 'daha az' : 'daha fazla') : (open ? 'less' : 'more');
-  button.setAttribute('aria-expanded', open);
-  button.hidden = desc.hidden || (!open && desc.scrollHeight <= desc.clientHeight + 1);
+// Two lines ending in "... more"; tapping anywhere on the text opens or closes it
+let expanded = false, previewWidth = 0;
+function drawPreview(){
+  const box = $('preview'), full = $('desc').textContent;
+  box.hidden = !full;
+  box.textContent = full;
+  box.classList.remove('can-toggle');
+  if (!full || !box.clientWidth) return;
+
+  const limit = parseFloat(getComputedStyle(box).lineHeight) * 2 + 1;
+  if (box.scrollHeight <= limit) return;
+  box.classList.add('can-toggle');
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('aria-expanded', expanded);
+  button.textContent = lang === 'tr' ? (expanded ? 'daha az' : 'daha fazla') : (expanded ? 'less' : 'more');
+  if (expanded) return box.replaceChildren(full, ' ', button);
+
+  // Find the longest start of the text that fits together with the button
+  const chars = Array.from(full);
+  let low = 0, high = chars.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    box.replaceChildren(chars.slice(0, mid).join('').trimEnd() + '... ', button);
+    if (box.scrollHeight <= limit) low = mid; else high = mid - 1;
+  }
+  let text = chars.slice(0, low).join('');
+  // Do not cut a word in half, unless it is the only one
+  if (/\S/.test(chars[low] || '')) text = text.replace(/\s+\S*$/, '') || text;
+  box.replaceChildren(text.trimEnd() + '... ', button);
 }
-$('more').onclick = () => { $('desc').classList.toggle('open'); updateMore(); };
-new ResizeObserver(updateMore).observe($('desc'));
-new MutationObserver(updateMore).observe($('desc'), {childList: true});
+$('preview').onclick = () => {
+  if (!$('preview').classList.contains('can-toggle') || String(getSelection())) return;
+  expanded = !expanded;
+  drawPreview();
+};
+new MutationObserver(drawPreview).observe($('desc'), {childList: true});
+new ResizeObserver(() => {
+  const width = $('preview').clientWidth;
+  if (width !== previewWidth) { previewWidth = width; drawPreview(); }
+}).observe($('preview'));
 </script>
 </body>
 </html>
