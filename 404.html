@@ -256,16 +256,17 @@ function addTranslation(fields, target){
 
 function render(r){
   const o = r.owner || {};
-  if (o.id) {
-    const section = $('card').querySelector('header');
-    const open = () => location.assign('/user/' + encodeURIComponent(o.id));
-    section.style.cursor = 'pointer';
-    section.tabIndex = 0;
-    section.setAttribute('role', 'link');
-    section.onclick = open;
-    section.onkeydown = e => { if (e.key === 'Enter') open(); };
-  }
-  $('card').querySelector('header .logo').hidden = o.id === '684c47f5e9493fc5bcd561d1';
+  const card = $('card');
+  const link = (element, userId) => {
+    const open = () => location.assign('/user/' + encodeURIComponent(userId));
+    element.style.cursor = 'pointer';
+    element.tabIndex = 0;
+    element.setAttribute('role', 'link');
+    element.onclick = open;
+    element.onkeydown = e => { if (e.key === 'Enter') open(); };
+  };
+  if (o.id) [$('avatar'), card.querySelector('header .who')].forEach(element => link(element, o.id));
+  link(card.querySelector('header .logo'), '684c47f5e9493fc5bcd561d1');  $('card').querySelector('header .logo').hidden = o.id === '684c47f5e9493fc5bcd561d1';
   const steps = r.steps || [];
   const fallback = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#e5e5ea"/><circle cx="20" cy="15" r="5" fill="#8e8e93"/><path d="M10 30c0-5 4.5-8 10-8s10 3 10 8z" fill="#8e8e93"/></svg>');
