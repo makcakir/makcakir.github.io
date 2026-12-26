@@ -112,6 +112,12 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
   <div class="p-info"><i class="sk avatar"></i><div class="p-right"><i class="sk" style="width:70%;height:20px"></i><div class="p-stats"><i class="sk" style="height:43px"></i><i class="sk" style="height:43px"></i><i class="sk" style="height:43px"></i></div></div></div>
   <i class="sk" style="width:65%;height:14px;margin-top:16px"></i>
  </div>
+ <script>
+  if (location.pathname.startsWith('/user/')) {
+    document.getElementById('skeleton').hidden = true;
+    document.getElementById('profileSkeleton').hidden = false;
+  }
+</script>
  <article id="profile" hidden>
   <div class="p-head"><h1 id="username"></h1></div>
   <div class="p-info">
