@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RouteMe</title>
+<meta name="theme-color" content="#111111">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sansita:wght@800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 :root{--brand:#EB5A43;--card:#fff;--ink:#000;--muted:#6e6e73}
@@ -45,18 +47,26 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 .line.title:first-of-type{margin-top:18px}
 #translate{border:0;background:none;padding:0;font:inherit;color:var(--brand);cursor:pointer}
 #translate:disabled{opacity:.5;cursor:default}
-#lang{align-self:flex-end;display:flex;gap:2px;padding:3px;border-radius:99px;background:#fff}
-#lang button{border:0;border-radius:99px;padding:6px 12px;font:600 13px inherit;font-family:inherit;background:none;color:#000;cursor:pointer}
-#lang button[aria-pressed="true"]{background:#000;color:#fff}
+.top{background:#111;border-bottom:1px solid #262626;padding-top:env(safe-area-inset-top)}
+.bar{max-width:1200px;height:80px;margin:auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;color:var(--brand);font:800 24px Sansita,Georgia,serif;text-decoration:none}
+.brand img{width:40px;height:40px;padding:8px;border-radius:10px;background:var(--brand)}
+#lang{display:flex;gap:2px;padding:3px;border:1px solid #333;border-radius:99px;background:#222}
+#lang button{border:0;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:700;background:none;color:#8a8a8e;cursor:pointer}
+#lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
+main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
+<div class="top"><div class="bar">
+ <a class="brand" href="https://routeme.io/"><img alt="" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMTE2IiBoZWlnaHQ9IjExNiIgdmlld0JveD0iMCAwIDExNiAxMTYiPgo8cGF0aCBmaWxsLXJ1bGU9Im5vbnplcm8iIGZpbGw9InJnYigxMDAlLCAxMDAlLCAxMDAlKSIgZmlsbC1vcGFjaXR5PSIxIiBkPSJNIDYuMDMxMjUgMTcuODk0NTMxIEMgMi4xMDkzNzUgMjguMjY1NjI1IDUuNTg5ODQ0IDU3LjcwMzEyNSA0LjU4NTkzOCA3NC4xNDg0MzggQyAzLjk5NjA5NCA4NC4wNDY4NzUgLTEuMDQyOTY5IDEwNS4zNTE1NjIgMC4xOTUzMTIgMTEwLjAzOTA2MiBDIDIuMTQwNjI1IDExNy4zNzUgOC41MzkwNjIgMTE1Ljg3NSAyMC4yMTA5MzggMTE1Ljg3NSBDIDMzLjAzNTE1NiAxMTUuODc1IDI1LjYzMjgxMiA5MS4xNDg0MzggMjEuNTk3NjU2IDc3LjEyNSBDIDE5LjQ0NTMxMiA2OS42MDkzNzUgMTYuNDY0ODQ0IDY1LjI0NjA5NCAxMi44MTI1IDQ2LjA5Mzc1IEMgOC4yNDIxODggMjIuMDQ2ODc1IDEwLjQyMTg3NSAxNS40NDkyMTkgMTQuOTA2MjUgMTAuNzYxNzE5IEMgMjIuNDIxODc1IDIuOTIxODc1IDQ2LjE1MjM0NCA2LjQ4ODI4MSA0NS41ODk4NDQgMTcuODk0NTMxIEMgNDUuMDMxMjUgMjkuMzI4MTI1IDMyLjM1NTQ2OSAzNS4wNzQyMTkgMzIuMzU1NDY5IDQzLjU1ODU5NCBDIDMyLjM1NTQ2OSA1Mi4wNDY4NzUgNTkuMDkzNzUgNTEuNTE1NjI1IDgwLjIyNjU2MiA1Ni44MjAzMTIgQyA5MS4zOTg0MzggNTkuNjIxMDk0IDg4LjUzOTA2MiA4NS45MzM1OTQgODcuODYzMjgxIDk2Ljk4NDM3NSBDIDg3LjU2NjQwNiAxMDEuOTMzNTk0IDg2LjA2MjUgMTEwLjI0NjA5NCA5MC4xMDE1NjIgMTEzLjY2NDA2MiBDIDkzLjA1MDc4MSAxMTYuMTY3OTY5IDk4LjQxNDA2MiAxMTUuODQzNzUgMTA0LjU3ODEyNSAxMTUuODc1IEMgMTA5LjIwMzEyNSAxMTUuODc1IDExMS45MTc5NjkgMTE0Ljc4MTI1IDExMy4wMDc4MTIgMTE0LjAxNTYyNSBDIDEyMC44Nzg5MDYgMTA4LjQ0NTMxMiAxMTMuODkwNjI1IDU2LjgyMDMxMiA4NC4wODk4NDQgNDguNTcwMzEyIEMgNjguMTQwNjI1IDQ0LjE0ODQzOCAyMi42NTYyNSA0OS4zMzU5MzggNDguODkwNjI1IDM1LjA0Mjk2OSBDIDU3LjAyNzM0NCAzMC42MjUgNjUuOTI5Njg4IDIxLjA3NDIxOSA2NS4yNTM5MDYgMTMuOTcyNjU2IEMgNjQuNTQ2ODc1IDUuODcxMDk0IDQ5Ljk1MzEyNSAwLjEyNSAzOC41NzQyMTkgMC4wMDc4MTI1IEMgMjUuMTY0MDYyIC0wLjExMzI4MSAxOC43MzgyODEgMS4zOTA2MjUgMTQuMTA5Mzc1IDUuNjY0MDYyIEMgMTAuOTg0Mzc1IDguNTUwNzgxIDcuODkwNjI1IDEyLjk3MjY1NiA2LjAzMTI1IDE3Ljg5NDUzMSBaIE0gNi4wMzEyNSAxNy44OTQ1MzEgIi8+Cjwvc3ZnPgo=">RouteMe</a>
+ <div id="lang" role="group" aria-label="Dil / Language">
+  <button type="button" data-lang="en">EN</button>
+  <button type="button" data-lang="tr">TR</button>
+ </div>
+</div></div>
 <main>
-<div id="lang" role="group" aria-label="Dil / Language">
- <button type="button" data-lang="tr">TR</button>
- <button type="button" data-lang="en">EN</button>
-</div>
 <div class="stage">
  <p id="status" role="status" hidden></p>
  <div id="skeleton" role="status" aria-label="Rota yükleniyor">
