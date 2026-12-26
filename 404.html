@@ -363,8 +363,6 @@ function drawPreview(){
     if (box.scrollHeight <= limit) low = mid; else high = mid - 1;
   }
   let text = chars.slice(0, low).join('');
-  // Do not cut a word in half, unless it is the only one
-  if (/\S/.test(chars[low] || '')) text = text.replace(/\s+\S*$/, '') || text;
   box.replaceChildren(text.trimEnd() + '... ', button);
 }
 $('preview').onclick = () => {
