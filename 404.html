@@ -267,7 +267,9 @@ function render(r){
     a.append(element);
   };
   if (o.id) [$('avatar'), card.querySelector('header .who')].forEach(e => link(e, o.id));
-  link(card.querySelector('header .logo'), '684c47f5e9493fc5bcd561d1');
+  const logo = card.querySelector('header .logo');
+  logo.hidden = o.id === '684c47f5e9493fc5bcd561d1';
+  link(logo, '684c47f5e9493fc5bcd561d1');
   const steps = r.steps || [];
   const fallback = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#e5e5ea"/><circle cx="20" cy="15" r="5" fill="#8e8e93"/><path d="M10 30c0-5 4.5-8 10-8s10 3 10 8z" fill="#8e8e93"/></svg>');
