@@ -144,7 +144,7 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 const $ = id => document.getElementById(id);
 // /route/ROUTE_ID, or ?id=ROUTE_ID for local testing
 // /user/profile/USER_ID shows a profile, anything else a route
-const userId = location.pathname.match(/^\/user\/profile\/([^/]+)/)?.[1];
+const userId = location.pathname.match(/^\/user\/([^/]+)/)?.[1];
 const id = location.pathname.match(/^\/route\/([^/]+)/)?.[1]
   || new URLSearchParams(location.search).get('id');
 const NOT_FOUND = 'notFound';
