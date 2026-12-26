@@ -256,6 +256,15 @@ function addTranslation(fields, target){
 
 function render(r){
   const o = r.owner || {};
+  if (o.id) {
+    const section = $('card').querySelector('header');
+    const open = () => location.assign('/user/' + encodeURIComponent(o.id));
+    section.style.cursor = 'pointer';
+    section.tabIndex = 0;
+    section.setAttribute('role', 'link');
+    section.onclick = open;
+    section.onkeydown = e => { if (e.key === 'Enter') open(); };
+  }
   $('card').querySelector('header .logo').hidden = o.id === '684c47f5e9493fc5bcd561d1';
   const steps = r.steps || [];
   const fallback = 'data:image/svg+xml,' + encodeURIComponent(
