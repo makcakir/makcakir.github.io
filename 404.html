@@ -55,6 +55,8 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 #lang button{border:0;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:700;background:none;color:#8a8a8e;cursor:pointer}
 #lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
 main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
+#desc:not(.open){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#more{display:block;border:0;background:none;padding:2px 0;font:600 15px inherit;font-family:inherit;color:var(--muted);cursor:pointer}
 [hidden]{display:none!important}
 #lang{position:relative}
 #lang::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:40px;border-radius:99px;background:var(--brand);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
@@ -99,6 +101,7 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
   <div class="media" id="media"><div id="map"></div></div>
   <h1 id="title"></h1>
   <p id="desc"></p>
+  <button id="more" type="button" hidden></button>
   <p id="meta"></p>
  </article>
 </div>
@@ -217,6 +220,7 @@ function addTranslation(fields, target){
 
 function render(r){
   const o = r.owner || {};
+  $('card').querySelector('header .logo').hidden = o.id === '684c47f5e9493fc5bcd561d1';
   const steps = r.steps || [];
   const fallback = 'data:image/svg+xml,' + encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#e5e5ea"/><circle cx="20" cy="15" r="5" fill="#8e8e93"/><path d="M10 30c0-5 4.5-8 10-8s10 3 10 8z" fill="#8e8e93"/></svg>');
@@ -329,6 +333,17 @@ else fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encod
     console.error(e);
     fail(e.status === 404 ? NOT_FOUND : 'loadError');
   });
+
+// "more" appears only when the description does not fit in two lines
+function updateMore(){
+  const desc = $('desc'), button = $('more'), open = desc.classList.contains('open');
+  button.textContent = lang === 'tr' ? (open ? 'daha az' : 'daha fazla') : (open ? 'less' : 'more');
+  button.setAttribute('aria-expanded', open);
+  button.hidden = desc.hidden || (!open && desc.scrollHeight <= desc.clientHeight + 1);
+}
+$('more').onclick = () => { $('desc').classList.toggle('open'); updateMore(); };
+new ResizeObserver(updateMore).observe($('desc'));
+new MutationObserver(updateMore).observe($('desc'), {childList: true});
 </script>
 </body>
 </html>
