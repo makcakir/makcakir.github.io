@@ -45,11 +45,18 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 .line.title:first-of-type{margin-top:18px}
 #translate{border:0;background:none;padding:0;font:inherit;color:var(--brand);cursor:pointer}
 #translate:disabled{opacity:.5;cursor:default}
+#lang{align-self:flex-end;display:flex;gap:2px;padding:3px;border-radius:99px;background:#fff}
+#lang button{border:0;border-radius:99px;padding:6px 12px;font:600 13px inherit;font-family:inherit;background:none;color:#000;cursor:pointer}
+#lang button[aria-pressed="true"]{background:#000;color:#fff}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
+<div id="lang" role="group" aria-label="Dil / Language">
+ <button type="button" data-lang="tr">TR</button>
+ <button type="button" data-lang="en">EN</button>
+</div>
 <div class="stage">
  <p id="status" role="status" hidden></p>
  <div id="skeleton" role="status" aria-label="Rota yükleniyor">
@@ -85,8 +92,22 @@ const $ = id => document.getElementById(id);
 // /route/ROUTE_ID, or ?id=ROUTE_ID for local testing
 const id = location.pathname.match(/^\/route\/([^/]+)/)?.[1]
   || new URLSearchParams(location.search).get('id');
-const NOT_FOUND = 'Rota bulunamadı. Bağlantıyı kontrol edin.';
+const NOT_FOUND = 'notFound';
 let map;
+
+const TEXT = {
+  tr: {like:'beğeni', likes:'beğeni', comment:'yorum', comments:'yorum', today:'bugün',
+    see:'Çevirisine Bak', original:'Aslına Bak', retry:'Tekrar Dene',
+    notFound:'Rota bulunamadı. Bağlantıyı kontrol edin.',
+    loadError:'Rota yüklenemedi. Bağlantıyı kontrol edip sayfayı yenileyin.'},
+  en: {like:'like', likes:'likes', comment:'comment', comments:'comments', today:'today',
+    see:'See Translation', original:'See Original', retry:'Try Again',
+    notFound:'Route not found. Check the link.',
+    loadError:'Could not load the route. Check your connection and refresh the page.'}
+};
+let lang = 'tr', route, errorKey;
+try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch (e) {}
+const code = value => (value || '').slice(0, 2).toLowerCase();
 // USER and unknown roles get no badge
 const BADGES = {
   PREMIUM: 'data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMjYuMDAzOTA2IiBoZWlnaHQ9IjI2IiB2aWV3Qm94PSIwIDAgMjYuMDAzOTA2IDI2Ij4KPGRlZnM+CjxjbGlwUGF0aCBpZD0iY2xpcC0wIj4KPHBhdGggY2xpcC1ydWxlPSJub256ZXJvIiBkPSJNIDAgMC40ODA0NjkgTCAyNS4wNDI5NjkgMC40ODA0NjkgTCAyNS4wNDI5NjkgMjUuNTE5NTMxIEwgMCAyNS41MTk1MzEgWiBNIDAgMC40ODA0NjkgIi8+CjwvY2xpcFBhdGg+CjwvZGVmcz4KPHBhdGggZmlsbC1ydWxlPSJub256ZXJvIiBmaWxsPSJyZ2IoOTkuMjE1Njk4JSwgODIuMzUzMjElLCA3OS42MDgxNTQlKSIgZmlsbC1vcGFjaXR5PSIxIiBkPSJNIDExLjI4NTE1NiAxLjk5MjE4OCBDIDExLjkzMzU5NCAxLjI2MTcxOSAxMy4xMDkzNzUgMS4yNjE3MTkgMTMuNzU3ODEyIDEuOTkyMTg4IEwgMTQuOTE3OTY5IDMuMzAwNzgxIEMgMTUuMzEyNSAzLjc1IDE1Ljk0MTQwNiAzLjk0NTMxMiAxNi41MzUxNTYgMy44MDQ2ODggTCAxOC4yODEyNSAzLjM5ODQzOCBDIDE5LjI1IDMuMTcxODc1IDIwLjIwMzEyNSAzLjgzMjAzMSAyMC4yNzczNDQgNC43ODkwNjIgTCAyMC40MTQwNjIgNi41MDM5MDYgQyAyMC40NTcwMzEgNy4wODk4NDQgMjAuODQzNzUgNy41OTc2NTYgMjEuNDE0MDYyIDcuODIwMzEyIEwgMjMuMDc0MjE5IDguNDcyNjU2IEMgMjQgOC44MzU5MzggMjQuMzYzMjgxIDkuOTEwMTU2IDIzLjgzNTkzOCAxMC43MjI2NTYgTCAyMi44OTQ1MzEgMTIuMTgzNTk0IEMgMjIuNTcwMzEyIDEyLjY4MzU5NCAyMi41NzAzMTIgMTMuMzE2NDA2IDIyLjg5NDUzMSAxMy44MTY0MDYgTCAyMy44MzU5MzggMTUuMjc3MzQ0IEMgMjQuMzYzMjgxIDE2LjA4OTg0NCAyNCAxNy4xNjQwNjIgMjMuMDc0MjE5IDE3LjUyNzM0NCBMIDIxLjQxNDA2MiAxOC4xNzk2ODggQyAyMC44NDM3NSAxOC40MDIzNDQgMjAuNDU3MDMxIDE4LjkxMDE1NiAyMC40MTQwNjIgMTkuNDk2MDk0IEwgMjAuMjc3MzQ0IDIxLjIxMDkzOCBDIDIwLjIwMzEyNSAyMi4xNjc5NjkgMTkuMjUgMjIuODI4MTI1IDE4LjI4MTI1IDIyLjYwMTU2MiBMIDE2LjUzNTE1NiAyMi4xOTUzMTIgQyAxNS45NDE0MDYgMjIuMDU0Njg4IDE1LjMxMjUgMjIuMjUgMTQuOTE3OTY5IDIyLjY5OTIxOSBMIDEzLjc1NzgxMiAyNC4wMDc4MTIgQyAxMy4xMDkzNzUgMjQuNzM4MjgxIDExLjkzMzU5NCAyNC43MzgyODEgMTEuMjg1MTU2IDI0LjAwNzgxMiBMIDEwLjEyODkwNiAyMi42OTkyMTkgQyA5LjczMDQ2OSAyMi4yNSA5LjEwMTU2MiAyMi4wNTQ2ODggOC41MDc4MTIgMjIuMTk1MzEyIEwgNi43NjU2MjUgMjIuNjAxNTYyIEMgNS43OTI5NjkgMjIuODI4MTI1IDQuODM5ODQ0IDIyLjE2Nzk2OSA0Ljc2NTYyNSAyMS4yMTA5MzggTCA0LjYzMjgxMiAxOS40OTYwOTQgQyA0LjU4NTkzOCAxOC45MTAxNTYgNC4xOTkyMTkgMTguNDAyMzQ0IDMuNjMyODEyIDE4LjE3OTY4OCBMIDEuOTcyNjU2IDE3LjUyNzM0NCBDIDEuMDQ2ODc1IDE3LjE2NDA2MiAwLjY3OTY4OCAxNi4wODk4NDQgMS4yMDcwMzEgMTUuMjc3MzQ0IEwgMi4xNTIzNDQgMTMuODE2NDA2IEMgMi40NzI2NTYgMTMuMzE2NDA2IDIuNDcyNjU2IDEyLjY4MzU5NCAyLjE1MjM0NCAxMi4xODM1OTQgTCAxLjIwNzAzMSAxMC43MjI2NTYgQyAwLjY3OTY4OCA5LjkxMDE1NiAxLjA0Njg3NSA4LjgzNTkzOCAxLjk3MjY1NiA4LjQ3MjY1NiBMIDMuNjMyODEyIDcuODIwMzEyIEMgNC4xOTkyMTkgNy41OTc2NTYgNC41ODU5MzggNy4wODk4NDQgNC42MzI4MTIgNi41MDM5MDYgTCA0Ljc2NTYyNSA0Ljc4OTA2MiBDIDQuODM5ODQ0IDMuODMyMDMxIDUuNzkyOTY5IDMuMTcxODc1IDYuNzY1NjI1IDMuMzk4NDM4IEwgOC41MDc4MTIgMy44MDQ2ODggQyA5LjEwMTU2MiAzLjk0NTMxMiA5LjczMDQ2OSAzLjc1IDEwLjEyODkwNiAzLjMwMDc4MSBaIE0gMTEuMjg1MTU2IDEuOTkyMTg4ICIvPgo8ZyBjbGlwLXBhdGg9InVybCgjY2xpcC0wKSI+CjxwYXRoIGZpbGwtcnVsZT0ibm9uemVybyIgZmlsbD0icmdiKDkyLjE1Njk4MiUsIDM1LjI5MzU3OSUsIDI2LjI3NDEwOSUpIiBmaWxsLW9wYWNpdHk9IjEiIGQ9Ik0gOC41MDc4MTIgMy44MDQ2ODggTCA4LjI4OTA2MiA0Ljc0MjE4OCBaIE0gMTAuMTI4OTA2IDMuMzAwNzgxIEwgMTAuODQ3NjU2IDMuOTQxNDA2IFogTSA0Ljc2NTYyNSA0Ljc4OTA2MiBMIDMuODA0Njg4IDQuNzE0ODQ0IFogTSA2Ljc2NTYyNSAzLjM5ODQzOCBMIDYuOTg0Mzc1IDIuNDYwOTM4IFogTSAzLjYzMjgxMiA3LjgyMDMxMiBMIDMuMjgxMjUgNi45MjU3ODEgWiBNIDQuNjMyODEyIDYuNTAzOTA2IEwgNS41OTM3NSA2LjU3ODEyNSBaIE0gMS4yMDcwMzEgMTAuNzIyNjU2IEwgMi4wMTU2MjUgMTAuMTk5MjE5IFogTSAxLjk3MjY1NiA4LjQ3MjY1NiBMIDIuMzI0MjE5IDkuMzcxMDk0IFogTSAyLjE1MjM0NCAxMy44MTY0MDYgTCAyLjk2MDkzOCAxNC4zMzU5MzggWiBNIDIuMTUyMzQ0IDEyLjE4MzU5NCBMIDEuMzM5ODQ0IDEyLjcwNzAzMSBaIE0gMS45NzI2NTYgMTcuNTI3MzQ0IEwgMS42MjEwOTQgMTguNDIxODc1IFogTSAxLjIwNzAzMSAxNS4yNzczNDQgTCAwLjM5ODQzOCAxNC43NTM5MDYgWiBNIDQuNjMyODEyIDE5LjQ5NjA5NCBMIDUuNTkzNzUgMTkuNDIxODc1IFogTSAzLjYzMjgxMiAxOC4xNzk2ODggTCAzLjk4NDM3NSAxNy4yODEyNSBaIE0gNi43NjU2MjUgMjIuNjAxNTYyIEwgNi45ODQzNzUgMjMuNTM5MDYyIFogTSA0Ljc2NTYyNSAyMS4yMTA5MzggTCAzLjgwNDY4OCAyMS4yODUxNTYgWiBNIDEwLjEyODkwNiAyMi42OTkyMTkgTCA5LjQwNjI1IDIzLjMzNTkzOCBaIE0gOC41MDc4MTIgMjIuMTk1MzEyIEwgOC4yODkwNjIgMjEuMjU3ODEyIFogTSAxMy43NTc4MTIgMjQuMDA3ODEyIEwgMTQuNDgwNDY5IDI0LjY0ODQzOCBaIE0gMTEuMjg1MTU2IDI0LjAwNzgxMiBMIDEyLjAwNzgxMiAyMy4zNzEwOTQgWiBNIDE2LjUzNTE1NiAyMi4xOTUzMTIgTCAxNi43NTc4MTIgMjEuMjU3ODEyIFogTSAxNC45MTc5NjkgMjIuNjk5MjE5IEwgMTQuMTk1MzEyIDIyLjA1ODU5NCBaIE0gMjAuMjc3MzQ0IDIxLjIxMDkzOCBMIDE5LjMyMDMxMiAyMS4xMzY3MTkgWiBNIDE4LjI4MTI1IDIyLjYwMTU2MiBMIDE4LjA1ODU5NCAyMy41MzkwNjIgWiBNIDIxLjQxNDA2MiAxOC4xNzk2ODggTCAyMS43NjU2MjUgMTkuMDc0MjE5IFogTSAyMC40MTQwNjIgMTkuNDk2MDk0IEwgMjEuMzcxMDk0IDE5LjU3NDIxOSBaIE0gMjMuODM1OTM4IDE1LjI3NzM0NCBMIDIzLjAyNzM0NCAxNS44MDA3ODEgWiBNIDIzLjA3NDIxOSAxNy41MjczNDQgTCAyMi43MjI2NTYgMTYuNjI4OTA2IFogTSAyMi44OTQ1MzEgMTIuMTgzNTk0IEwgMjIuMDg1OTM4IDExLjY2NDA2MiBaIE0gMjIuODk0NTMxIDEzLjgxNjQwNiBMIDIzLjcwMzEyNSAxMy4yOTI5NjkgWiBNIDIzLjA3NDIxOSA4LjQ3MjY1NiBMIDIzLjQyNTc4MSA3LjU3ODEyNSBaIE0gMjMuODM1OTM4IDEwLjcyMjY1NiBMIDI0LjY0NDUzMSAxMS4yNDYwOTQgWiBNIDIwLjQxNDA2MiA2LjUwMzkwNiBMIDIxLjM3MTA5NCA2LjQyNTc4MSBaIE0gMjEuNDE0MDYyIDcuODIwMzEyIEwgMjEuMDYyNSA4LjcxODc1IFogTSAxOC4yODEyNSAzLjM5ODQzOCBMIDE4LjA1ODU5NCAyLjQ2MDkzOCBaIE0gMjAuMjc3MzQ0IDQuNzg5MDYyIEwgMTkuMzIwMzEyIDQuODYzMjgxIFogTSAxNC45MTc5NjkgMy4zMDA3ODEgTCAxNS42NDA2MjUgMi42NjQwNjIgWiBNIDE2LjUzNTE1NiAzLjgwNDY4OCBMIDE2Ljc1NzgxMiA0Ljc0MjE4OCBaIE0gMTMuNzU3ODEyIDEuOTkyMTg4IEwgMTMuMDM1MTU2IDIuNjI4OTA2IFogTSAxMS4yODUxNTYgMS45OTIxODggTCAxMC41NjY0MDYgMS4zNTE1NjIgWiBNIDEzLjc1NzgxMiAxLjk5MjE4OCBMIDEzLjAzNTE1NiAyLjYyODkwNiBMIDE0LjE5NTMxMiAzLjk0MTQwNiBMIDE0LjkxNzk2OSAzLjMwMDc4MSBMIDE1LjY0MDYyNSAyLjY2NDA2MiBMIDE0LjQ4MDQ2OSAxLjM1MTU2MiBaIE0gMTYuNTM1MTU2IDMuODA0Njg4IEwgMTYuNzU3ODEyIDQuNzQyMTg4IEwgMTguNSA0LjMzNTkzOCBMIDE4LjI4MTI1IDMuMzk4NDM4IEwgMTguMDU4NTk0IDIuNDYwOTM4IEwgMTYuMzE2NDA2IDIuODY3MTg4IFogTSAyMC4yNzczNDQgNC43ODkwNjIgTCAxOS4zMjAzMTIgNC44NjMyODEgTCAxOS40NTMxMjUgNi41NzgxMjUgTCAyMC40MTQwNjIgNi41MDM5MDYgTCAyMS4zNzEwOTQgNi40MjU3ODEgTCAyMS4yMzgyODEgNC43MTQ4NDQgWiBNIDIxLjQxNDA2MiA3LjgyMDMxMiBMIDIxLjA2MjUgOC43MTg3NSBMIDIyLjcyMjY1NiA5LjM3MTA5NCBMIDIzLjA3NDIxOSA4LjQ3MjY1NiBMIDIzLjQyNTc4MSA3LjU3ODEyNSBMIDIxLjc2NTYyNSA2LjkyNTc4MSBaIE0gMjMuODM1OTM4IDEwLjcyMjY1NiBMIDIzLjAyNzM0NCAxMC4xOTkyMTkgTCAyMi4wODU5MzggMTEuNjY0MDYyIEwgMjIuODk0NTMxIDEyLjE4MzU5NCBMIDIzLjcwMzEyNSAxMi43MDcwMzEgTCAyNC42NDQ1MzEgMTEuMjQ2MDk0IFogTSAyMi44OTQ1MzEgMTMuODE2NDA2IEwgMjIuMDg1OTM4IDE0LjMzNTkzOCBMIDIzLjAyNzM0NCAxNS44MDA3ODEgTCAyNC42NDQ1MzEgMTQuNzUzOTA2IEwgMjMuNzAzMTI1IDEzLjI5Mjk2OSBaIE0gMjMuMDc0MjE5IDE3LjUyNzM0NCBMIDIyLjcyMjY1NiAxNi42Mjg5MDYgTCAyMS4wNjI1IDE3LjI4MTI1IEwgMjEuNDE0MDYyIDE4LjE3OTY4OCBMIDIxLjc2NTYyNSAxOS4wNzQyMTkgTCAyMy40MjU3ODEgMTguNDIxODc1IFogTSAyMC40MTQwNjIgMTkuNDk2MDk0IEwgMTkuNDUzMTI1IDE5LjQyMTg3NSBMIDE5LjMyMDMxMiAyMS4xMzY3MTkgTCAyMC4yNzczNDQgMjEuMjEwOTM4IEwgMjEuMjM4MjgxIDIxLjI4NTE1NiBMIDIxLjM3MTA5NCAxOS41NzQyMTkgWiBNIDE4LjI4MTI1IDIyLjYwMTU2MiBMIDE4LjUgMjEuNjY0MDYyIEwgMTYuNzU3ODEyIDIxLjI1NzgxMiBMIDE2LjUzNTE1NiAyMi4xOTUzMTIgTCAxNi4zMTY0MDYgMjMuMTMyODEyIEwgMTguMDU4NTk0IDIzLjUzOTA2MiBaIE0gMTQuOTE3OTY5IDIyLjY5OTIxOSBMIDE0LjE5NTMxMiAyMi4wNTg1OTQgTCAxMy4wMzUxNTYgMjMuMzcxMDk0IEwgMTMuNzU3ODEyIDI0LjAwNzgxMiBMIDE0LjQ4MDQ2OSAyNC42NDg0MzggTCAxNS42NDA2MjUgMjMuMzM1OTM4IFogTSAxMS4yODUxNTYgMjQuMDA3ODEyIEwgMTIuMDA3ODEyIDIzLjM3MTA5NCBMIDEwLjg0NzY1NiAyMi4wNTg1OTQgTCAxMC4xMjg5MDYgMjIuNjk5MjE5IEwgOS40MDYyNSAyMy4zMzU5MzggTCAxMC41NjY0MDYgMjQuNjQ4NDM4IFogTSA4LjUwNzgxMiAyMi4xOTUzMTIgTCA4LjI4OTA2MiAyMS4yNTc4MTIgTCA2LjU0Njg3NSAyMS42NjQwNjIgTCA2Ljk4NDM3NSAyMy41MzkwNjIgTCA4LjcyNjU2MiAyMy4xMzI4MTIgWiBNIDQuNzY1NjI1IDIxLjIxMDkzOCBMIDUuNzI2NTYyIDIxLjEzNjcxOSBMIDUuNTkzNzUgMTkuNDIxODc1IEwgNC42MzI4MTIgMTkuNDk2MDk0IEwgMy42NzE4NzUgMTkuNTc0MjE5IEwgMy44MDQ2ODggMjEuMjg1MTU2IFogTSAzLjYzMjgxMiAxOC4xNzk2ODggTCAzLjk4NDM3NSAxNy4yODEyNSBMIDIuMzI0MjE5IDE2LjYyODkwNiBMIDEuOTcyNjU2IDE3LjUyNzM0NCBMIDEuNjIxMDk0IDE4LjQyMTg3NSBMIDMuMjgxMjUgMTkuMDc0MjE5IFogTSAxLjIwNzAzMSAxNS4yNzczNDQgTCAyLjAxNTYyNSAxNS44MDA3ODEgTCAyLjk2MDkzOCAxNC4zMzU5MzggTCAyLjE1MjM0NCAxMy44MTY0MDYgTCAxLjMzOTg0NCAxMy4yOTI5NjkgTCAwLjM5ODQzOCAxNC43NTM5MDYgWiBNIDIuMTUyMzQ0IDEyLjE4MzU5NCBMIDIuOTYwOTM4IDExLjY2NDA2MiBMIDIuMDE1NjI1IDEwLjE5OTIxOSBMIDAuMzk4NDM4IDExLjI0NjA5NCBMIDEuMzM5ODQ0IDEyLjcwNzAzMSBaIE0gMS45NzI2NTYgOC40NzI2NTYgTCAyLjMyNDIxOSA5LjM3MTA5NCBMIDMuOTg0Mzc1IDguNzE4NzUgTCAzLjYzMjgxMiA3LjgyMDMxMiBMIDMuMjgxMjUgNi45MjU3ODEgTCAxLjYyMTA5NCA3LjU3ODEyNSBaIE0gNC42MzI4MTIgNi41MDM5MDYgTCA1LjU5Mzc1IDYuNTc4MTI1IEwgNS43MjY1NjIgNC44NjMyODEgTCAzLjgwNDY4OCA0LjcxNDg0NCBMIDMuNjcxODc1IDYuNDI1NzgxIFogTSA2Ljc2NTYyNSAzLjM5ODQzOCBMIDYuNTQ2ODc1IDQuMzM1OTM4IEwgOC4yODkwNjIgNC43NDIxODggTCA4LjcyNjU2MiAyLjg2NzE4OCBMIDYuOTg0Mzc1IDIuNDYwOTM4IFogTSAxMC4xMjg5MDYgMy4zMDA3ODEgTCAxMC44NDc2NTYgMy45NDE0MDYgTCAxMi4wMDc4MTIgMi42Mjg5MDYgTCAxMS4yODUxNTYgMS45OTIxODggTCAxMC41NjY0MDYgMS4zNTE1NjIgTCA5LjQwNjI1IDIuNjY0MDYyIFogTSA4LjUwNzgxMiAzLjgwNDY4OCBMIDguMjg5MDYyIDQuNzQyMTg4IEMgOS4yMTg3NSA0Ljk2MDkzOCAxMC4yMTA5MzggNC42NjAxNTYgMTAuODQ3NjU2IDMuOTQxNDA2IEwgMTAuMTI4OTA2IDMuMzAwNzgxIEwgOS40MDYyNSAyLjY2NDA2MiBDIDkuMjUgMi44Mzk4NDQgOC45ODgyODEgMi45Mjk2ODggOC43MjY1NjIgMi44NjcxODggWiBNIDQuNzY1NjI1IDQuNzg5MDYyIEwgNS43MjY1NjIgNC44NjMyODEgQyA1Ljc1IDQuNTQyOTY5IDYuMTAxNTYyIDQuMjMwNDY5IDYuNTQ2ODc1IDQuMzM1OTM4IEwgNi45ODQzNzUgMi40NjA5MzggQyA1LjQ4NDM3NSAyLjEwOTM3NSAzLjkyOTY4OCAzLjEyNSAzLjgwNDY4OCA0LjcxNDg0NCBaIE0gMy42MzI4MTIgNy44MjAzMTIgTCAzLjk4NDM3NSA4LjcxODc1IEMgNC44Nzg5MDYgOC4zNjcxODggNS41MTU2MjUgNy41NDY4NzUgNS41OTM3NSA2LjU3ODEyNSBMIDQuNjMyODEyIDYuNTAzOTA2IEwgMy42NzE4NzUgNi40MjU3ODEgQyAzLjY1NjI1IDYuNjI4OTA2IDMuNTE5NTMxIDYuODMyMDMxIDMuMjgxMjUgNi45MjU3ODEgWiBNIDEuMjA3MDMxIDEwLjcyMjY1NiBMIDIuMDE1NjI1IDEwLjE5OTIxOSBDIDEuODM1OTM4IDkuOTIxODc1IDEuOTMzNTk0IDkuNTIzNDM4IDIuMzI0MjE5IDkuMzcxMDk0IEwgMS45NzI2NTYgOC40NzI2NTYgTCAxLjYyMTA5NCA3LjU3ODEyNSBDIDAuMTU2MjUgOC4xNDg0MzggLTAuNDcyNjU2IDkuODk0NTMxIDAuMzk4NDM4IDExLjI0NjA5NCBaIE0gMi4xNTIzNDQgMTMuODE2NDA2IEwgMi45NjA5MzggMTQuMzM1OTM4IEMgMy40ODgyODEgMTMuNTE5NTMxIDMuNDg4MjgxIDEyLjQ4MDQ2OSAyLjk2MDkzOCAxMS42NjQwNjIgTCAyLjE1MjM0NCAxMi4xODM1OTQgTCAxLjMzOTg0NCAxMi43MDcwMzEgQyAxLjQ2MDkzOCAxMi44ODY3MTkgMS40NjA5MzggMTMuMTEzMjgxIDEuMzM5ODQ0IDEzLjI5Mjk2OSBaIE0gMS45NzI2NTYgMTcuNTI3MzQ0IEwgMi4zMjQyMTkgMTYuNjI4OTA2IEMgMS45MzM1OTQgMTYuNDc2NTYyIDEuODM1OTM4IDE2LjA3ODEyNSAyLjAxNTYyNSAxNS44MDA3ODEgTCAwLjM5ODQzOCAxNC43NTM5MDYgQyAtMC40NzI2NTYgMTYuMTA1NDY5IDAuMTU2MjUgMTcuODUxNTYyIDEuNjIxMDk0IDE4LjQyMTg3NSBaIE0gNC42MzI4MTIgMTkuNDk2MDk0IEwgNS41OTM3NSAxOS40MjE4NzUgQyA1LjUxNTYyNSAxOC40NTMxMjUgNC44Nzg5MDYgMTcuNjMyODEyIDMuOTg0Mzc1IDE3LjI4MTI1IEwgMy42MzI4MTIgMTguMTc5Njg4IEwgMy4yODEyNSAxOS4wNzQyMTkgQyAzLjUxOTUzMSAxOS4xNjc5NjkgMy42NTYyNSAxOS4zNzEwOTQgMy42NzE4NzUgMTkuNTc0MjE5IFogTSA2Ljc2NTYyNSAyMi42MDE1NjIgTCA2LjU0Njg3NSAyMS42NjQwNjIgQyA2LjEwMTU2MiAyMS43Njk1MzEgNS43NSAyMS40NTcwMzEgNS43MjY1NjIgMjEuMTM2NzE5IEwgMy44MDQ2ODggMjEuMjg1MTU2IEMgMy45Mjk2ODggMjIuODc1IDUuNDg0Mzc1IDIzLjg5MDYyNSA2Ljk4NDM3NSAyMy41MzkwNjIgWiBNIDEwLjEyODkwNiAyMi42OTkyMTkgTCAxMC44NDc2NTYgMjIuMDU4NTk0IEMgMTAuMjEwOTM4IDIxLjMzOTg0NCA5LjIxODc1IDIxLjAzOTA2MiA4LjI4OTA2MiAyMS4yNTc4MTIgTCA4LjcyNjU2MiAyMy4xMzI4MTIgQyA4Ljk4ODI4MSAyMy4wNzAzMTIgOS4yNSAyMy4xNjAxNTYgOS40MDYyNSAyMy4zMzU5MzggWiBNIDEzLjc1NzgxMiAyNC4wMDc4MTIgTCAxMy4wMzUxNTYgMjMuMzcxMDk0IEMgMTIuNzczNDM4IDIzLjY2Nzk2OSAxMi4yNzM0MzggMjMuNjY3OTY5IDEyLjAwNzgxMiAyMy4zNzEwOTQgTCAxMS4yODUxNTYgMjQuMDA3ODEyIEwgMTAuNTY2NDA2IDI0LjY0ODQzOCBDIDExLjU5Mzc1IDI1LjgxMjUgMTMuNDQ5MjE5IDI1LjgxMjUgMTQuNDgwNDY5IDI0LjY0ODQzOCBaIE0gMTYuNTM1MTU2IDIyLjE5NTMxMiBMIDE2Ljc1NzgxMiAyMS4yNTc4MTIgQyAxNS44MjQyMTkgMjEuMDM5MDYyIDE0LjgzMjAzMSAyMS4zMzk4NDQgMTQuMTk1MzEyIDIyLjA1ODU5NCBMIDE0LjkxNzk2OSAyMi42OTkyMTkgTCAxNS42NDA2MjUgMjMuMzM1OTM4IEMgMTUuNzkyOTY5IDIzLjE2MDE1NiAxNi4wNTg1OTQgMjMuMDcwMzEyIDE2LjMxNjQwNiAyMy4xMzI4MTIgWiBNIDIwLjI3NzM0NCAyMS4yMTA5MzggTCAxOS4zMjAzMTIgMjEuMTM2NzE5IEMgMTkuMjkyOTY5IDIxLjQ1NzAzMSAxOC45NDE0MDYgMjEuNzY5NTMxIDE4LjUgMjEuNjY0MDYyIEwgMTguMjgxMjUgMjIuNjAxNTYyIEwgMTguMDU4NTk0IDIzLjUzOTA2MiBDIDE5LjU2MjUgMjMuODkwNjI1IDIxLjExMzI4MSAyMi44NzUgMjEuMjM4MjgxIDIxLjI4NTE1NiBaIE0gMjEuNDE0MDYyIDE4LjE3OTY4OCBMIDIxLjA2MjUgMTcuMjgxMjUgQyAyMC4xNjc5NjkgMTcuNjMyODEyIDE5LjUyNzM0NCAxOC40NTMxMjUgMTkuNDUzMTI1IDE5LjQyMTg3NSBMIDIwLjQxNDA2MiAxOS40OTYwOTQgTCAyMS4zNzEwOTQgMTkuNTc0MjE5IEMgMjEuMzg2NzE5IDE5LjM3MTA5NCAyMS41MjM0MzggMTkuMTY3OTY5IDIxLjc2NTYyNSAxOS4wNzQyMTkgWiBNIDIzLjgzNTkzOCAxNS4yNzczNDQgTCAyMy4wMjczNDQgMTUuODAwNzgxIEMgMjMuMjA3MDMxIDE2LjA3ODEyNSAyMy4xMDkzNzUgMTYuNDc2NTYyIDIyLjcyMjY1NiAxNi42Mjg5MDYgTCAyMy4wNzQyMTkgMTcuNTI3MzQ0IEwgMjMuNDI1NzgxIDE4LjQyMTg3NSBDIDI0Ljg4NjcxOSAxNy44NTE1NjIgMjUuNTE5NTMxIDE2LjEwNTQ2OSAyNC42NDQ1MzEgMTQuNzUzOTA2IFogTSAyMi44OTQ1MzEgMTIuMTgzNTk0IEwgMjIuMDg1OTM4IDExLjY2NDA2MiBDIDIxLjU1NDY4OCAxMi40ODA0NjkgMjEuNTU0Njg4IDEzLjUxOTUzMSAyMi4wODU5MzggMTQuMzM1OTM4IEwgMjIuODk0NTMxIDEzLjgxNjQwNiBMIDIzLjcwMzEyNSAxMy4yOTI5NjkgQyAyMy41ODU5MzggMTMuMTEzMjgxIDIzLjU4NTkzOCAxMi44ODY3MTkgMjMuNzAzMTI1IDEyLjcwNzAzMSBaIE0gMjMuMDc0MjE5IDguNDcyNjU2IEwgMjIuNzIyNjU2IDkuMzcxMDk0IEMgMjMuMTA5Mzc1IDkuNTIzNDM4IDIzLjIwNzAzMSA5LjkyMTg3NSAyMy4wMjczNDQgMTAuMTk5MjE5IEwgMjQuNjQ0NTMxIDExLjI0NjA5NCBDIDI1LjUxOTUzMSA5Ljg5NDUzMSAyNC44ODY3MTkgOC4xNDg0MzggMjMuNDI1NzgxIDcuNTc4MTI1IFogTSAyMC40MTQwNjIgNi41MDM5MDYgTCAxOS40NTMxMjUgNi41NzgxMjUgQyAxOS41MjczNDQgNy41NDY4NzUgMjAuMTY3OTY5IDguMzY3MTg4IDIxLjA2MjUgOC43MTg3NSBMIDIxLjQxNDA2MiA3LjgyMDMxMiBMIDIxLjc2NTYyNSA2LjkyNTc4MSBDIDIxLjUyMzQzOCA2LjgzMjAzMSAyMS4zODY3MTkgNi42Mjg5MDYgMjEuMzcxMDk0IDYuNDI1NzgxIFogTSAxOC4yODEyNSAzLjM5ODQzOCBMIDE4LjUgNC4zMzU5MzggQyAxOC45NDE0MDYgNC4yMzA0NjkgMTkuMjkyOTY5IDQuNTQyOTY5IDE5LjMyMDMxMiA0Ljg2MzI4MSBMIDIwLjI3NzM0NCA0Ljc4OTA2MiBMIDIxLjIzODI4MSA0LjcxNDg0NCBDIDIxLjExMzI4MSAzLjEyNSAxOS41NjI1IDIuMTA5Mzc1IDE4LjA1ODU5NCAyLjQ2MDkzOCBaIE0gMTQuOTE3OTY5IDMuMzAwNzgxIEwgMTQuMTk1MzEyIDMuOTQxNDA2IEMgMTQuODMyMDMxIDQuNjYwMTU2IDE1LjgyNDIxOSA0Ljk2MDkzOCAxNi43NTc4MTIgNC43NDIxODggTCAxNi41MzUxNTYgMy44MDQ2ODggTCAxNi4zMTY0MDYgMi44NjcxODggQyAxNi4wNTg1OTQgMi45Mjk2ODggMTUuNzkyOTY5IDIuODM5ODQ0IDE1LjY0MDYyNSAyLjY2NDA2MiBaIE0gMTMuNzU3ODEyIDEuOTkyMTg4IEwgMTQuNDgwNDY5IDEuMzUxNTYyIEMgMTMuNDQ5MjE5IDAuMTg3NSAxMS41OTM3NSAwLjE4NzUgMTAuNTY2NDA2IDEuMzUxNTYyIEwgMTEuMjg1MTU2IDEuOTkyMTg4IEwgMTIuMDA3ODEyIDIuNjI4OTA2IEMgMTIuMjczNDM4IDIuMzMyMDMxIDEyLjc3MzQzOCAyLjMzMjAzMSAxMy4wMzUxNTYgMi42Mjg5MDYgWiBNIDEzLjc1NzgxMiAxLjk5MjE4OCAiLz4KPC9nPgo8cGF0aCBmaWxsLXJ1bGU9Im5vbnplcm8iIGZpbGw9InJnYig5Mi4xNTY5ODIlLCAzNS4yOTM1NzklLCAyNi4yNzQxMDklKSIgZmlsbC1vcGFjaXR5PSIxIiBkPSJNIDkuNDIxODc1IDExLjY3NTc4MSBDIDkuMDg5ODQ0IDExLjI2MTcxOSA4LjQ4NDM3NSAxMS4xOTE0MDYgOC4wNjY0MDYgMTEuNTI3MzQ0IEMgNy42NTIzNDQgMTEuODU5Mzc1IDcuNTg1OTM4IDEyLjQ2NDg0NCA3LjkxNzk2OSAxMi44Nzg5MDYgTCA4LjY2Nzk2OSAxMi4yNzczNDQgWiBNIDExLjU1ODU5NCAxNS44OTA2MjUgTCAxMC44MDg1OTQgMTYuNDkyMTg4IEMgMTAuOTc2NTYyIDE2LjcwMzEyNSAxMS4yMzA0NjkgMTYuODM1OTM4IDExLjUwNzgxMiAxNi44NTE1NjIgQyAxMS43ODEyNSAxNi44NjcxODggMTIuMDQ2ODc1IDE2Ljc2NTYyNSAxMi4yMzgyODEgMTYuNTcwMzEyIFogTSAxOC4wMTk1MzEgMTAuNzkyOTY5IEMgMTguMzk0NTMxIDEwLjQxNDA2MiAxOC4zOTQ1MzEgOS44MDQ2ODggMTguMDE5NTMxIDkuNDI5Njg4IEMgMTcuNjQ0NTMxIDkuMDU0Njg4IDE3LjAzMTI1IDkuMDU0Njg4IDE2LjY1NjI1IDkuNDI5Njg4IFogTSA4LjY2Nzk2OSAxMi4yNzczNDQgTCA3LjkxNzk2OSAxMi44Nzg5MDYgTCAxMC44MDg1OTQgMTYuNDkyMTg4IEwgMTEuNTU4NTk0IDE1Ljg5MDYyNSBMIDEyLjMxMjUgMTUuMjg5MDYyIEwgOS40MjE4NzUgMTEuNjc1NzgxIFogTSAxMS41NTg1OTQgMTUuODkwNjI1IEwgMTIuMjM4MjgxIDE2LjU3MDMxMiBMIDE4LjAxOTUzMSAxMC43OTI5NjkgTCAxNi42NTYyNSA5LjQyOTY4OCBMIDEwLjg3ODkwNiAxNS4yMDcwMzEgWiBNIDExLjU1ODU5NCAxNS44OTA2MjUgIi8+Cjwvc3ZnPgo=',
@@ -101,7 +122,7 @@ function ago(date){
     : days < 30 ? [Math.min(3, Math.floor(days/7)),'week']
     : days < 365 ? [Math.min(11, Math.floor(days/30)),'month']
     : [Math.floor(days/365),'year'];
-  return n ? new Intl.RelativeTimeFormat('tr').format(-n, unit) : 'bugün';
+  return n ? new Intl.RelativeTimeFormat(lang).format(-n, unit) : TEXT[lang].today;
 }
 
 // Grid classes follow what is actually in the grid
@@ -112,19 +133,34 @@ function layout(){
   media.hidden = n === 0;
 }
 
-function addTranslation(title, desc){
-  const lang = (navigator.language || 'en').split('-')[0];
-  const [see, original, retry] = lang === 'tr'
-    ? ['Çeviriyi Gör', 'Orijinali Gör', 'Tekrar Dene']
-    : ['See Translation', 'See Original', 'Try Again'];
-  // Same order as the app's request: description, then title. Empty ones are left out.
-  const fields = [['desc', desc], ['title', title]].filter(([, text]) => text && text.trim());
-  if (!fields.length) return;
+// Writes all text that depends on the chosen language
+function applyLanguage(){
+  document.documentElement.lang = lang;
+  document.querySelectorAll('#lang button').forEach(b =>
+    b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  if (errorKey) $('status').textContent = TEXT[lang][errorKey];
+  if (!route) return;
 
+  const {data: r, desc} = route, t = TEXT[lang];
+  const title = r.title || 'Rota';
+  $('title').textContent = title;
+  $('desc').textContent = desc;
+  const count = (n, one, many) => n ? n + ' ' + (n === 1 ? one : many) : '';
+  $('meta').textContent = [count(r.likeCount, t.like, t.likes),
+    count(r.commentsCount, t.comment, t.comments),
+    ago(r.publishedAt || r.createdAt)].filter(Boolean).join(' | ');
+
+  // Offer translation only for text written in another language
+  const fields = [['desc', desc, r.descriptionOriginalLanguage], ['title', r.title, r.titleOriginalLanguage]]
+    .filter(([, text, from]) => text && text.trim() && from && code(from) !== lang);
+  if (fields.length) addTranslation(fields, lang);
+}
+
+function addTranslation(fields, target){
   const button = document.createElement('button');
   button.id = 'translate';
   button.type = 'button';
-  button.textContent = see;
+  button.textContent = TEXT[target].see;
   if ($('meta').textContent) $('meta').append(' | ');
   $('meta').append(button);
 
@@ -136,22 +172,24 @@ function addTranslation(title, desc){
         const res = await fetch('https://routeme-proxy.routeme-developer.workers.dev/translation/multiple', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({targetLanguage: lang, strings: fields.map(([, text]) => text)})
+          body: JSON.stringify({targetLanguage: target, strings: fields.map(([, text]) => text)})
         });
         const json = await res.json();
         if (!res.ok || !json.success || json.data?.length !== fields.length) throw new Error(res.status);
         translated = json.data;
       } catch (e) {
         console.error(e);
-        button.textContent = retry;
+        button.textContent = TEXT[target].retry;
         return;
       } finally {
         button.disabled = false;
       }
     }
+    // The language was switched while waiting: this button is gone
+    if (!button.isConnected) return;
     showing = !showing;
     fields.forEach(([element, text], i) => $(element).textContent = showing ? translated[i] : text);
-    button.textContent = showing ? original : see;
+    button.textContent = showing ? TEXT[target].original : TEXT[target].see;
   };
 }
 
@@ -182,10 +220,8 @@ function render(r){
   $('desc').textContent = desc;
   $('desc').hidden = !desc;
 
-  $('meta').textContent = [r.likeCount ? r.likeCount + ' beğeni' : '',
-    r.commentsCount ? r.commentsCount + ' yorum' : '',
-    ago(r.publishedAt || r.createdAt)].filter(Boolean).join(' | ');
-  addTranslation(r.title, desc);
+  route = {data: r, desc};
+  applyLanguage();
 
   // Keep the original step numbers, skip steps without coordinates
   const pins = steps.map((s, i) => ({n: i + 1, loc: s.place?.location}))
@@ -245,12 +281,20 @@ function drawMap(pins){
     </svg>`})}).addTo(map));
 }
 
-function fail(message){
+function fail(key){
+  errorKey = key;
   $('card').hidden = true;
   $('skeleton').hidden = true;
   $('status').hidden = false;
-  $('status').textContent = message;
+  $('status').textContent = TEXT[lang][key];
 }
+
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem('lang', lang); } catch (e) {}
+  applyLanguage();
+});
+applyLanguage();
 
 if (!id) fail(NOT_FOUND);
 else fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encodeURIComponent(id))
@@ -261,7 +305,7 @@ else fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encod
   .then(render)
   .catch(e => {
     console.error(e);
-    fail(e.status === 404 ? NOT_FOUND : 'Rota yüklenemedi. Bağlantıyı kontrol edip sayfayı yenileyin.');
+    fail(e.status === 404 ? NOT_FOUND : 'loadError');
   });
 </script>
 </body>
