@@ -43,6 +43,8 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 .line{height:14px;margin-top:6px}
 .line.title{height:22px;margin-top:6px}
 .line.title:first-of-type{margin-top:18px}
+#translate{border:0;background:none;padding:0;font:inherit;color:var(--brand);cursor:pointer}
+#translate:disabled{opacity:.5;cursor:default}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -110,6 +112,49 @@ function layout(){
   media.hidden = n === 0;
 }
 
+function addTranslation(title, desc){
+  const lang = (navigator.language || 'en').split('-')[0];
+  const [see, original, retry] = lang === 'tr'
+    ? ['Çeviriyi Gör', 'Orijinali Gör', 'Tekrar Dene']
+    : ['See Translation', 'See Original', 'Try Again'];
+  // Same order as the app's request: description, then title. Empty ones are left out.
+  const fields = [['desc', desc], ['title', title]].filter(([, text]) => text && text.trim());
+  if (!fields.length) return;
+
+  const button = document.createElement('button');
+  button.id = 'translate';
+  button.type = 'button';
+  button.textContent = see;
+  if ($('meta').textContent) $('meta').append(' | ');
+  $('meta').append(button);
+
+  let translated, showing = false;
+  button.onclick = async () => {
+    if (!translated) {
+      button.disabled = true;
+      try {
+        const res = await fetch('https://routeme-proxy.routeme-developer.workers.dev/translation/multiple', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({targetLanguage: lang, strings: fields.map(([, text]) => text)})
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success || json.data?.length !== fields.length) throw new Error(res.status);
+        translated = json.data;
+      } catch (e) {
+        console.error(e);
+        button.textContent = retry;
+        return;
+      } finally {
+        button.disabled = false;
+      }
+    }
+    showing = !showing;
+    fields.forEach(([element, text], i) => $(element).textContent = showing ? translated[i] : text);
+    button.textContent = showing ? original : see;
+  };
+}
+
 function render(r){
   const o = r.owner || {};
   const steps = r.steps || [];
@@ -140,6 +185,7 @@ function render(r){
   $('meta').textContent = [r.likeCount ? r.likeCount + ' beğeni' : '',
     r.commentsCount ? r.commentsCount + ' yorum' : '',
     ago(r.publishedAt || r.createdAt)].filter(Boolean).join(' | ');
+  addTranslation(r.title, desc);
 
   // Keep the original step numbers, skip steps without coordinates
   const pins = steps.map((s, i) => ({n: i + 1, loc: s.place?.location}))
