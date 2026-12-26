@@ -368,9 +368,19 @@ function drawPreview(){
   box.replaceChildren(text.trimEnd() + '... ', button);
 }
 $('preview').onclick = () => {
-  if (!$('preview').classList.contains('can-toggle') || String(getSelection())) return;
+  const box = $('preview');
+  if (!box.classList.contains('can-toggle') || String(getSelection())) return;
+  const from = box.offsetHeight; // current height, even mid-animation
+  box.getAnimations().forEach(a => a.cancel());
   expanded = !expanded;
   drawPreview();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = box.offsetHeight;
+  if (!expanded) box.textContent = $('desc').textContent; // keep the text while closing
+  const animation = box.animate(
+    [{height: from + 'px', overflow: 'hidden'}, {height: to + 'px', overflow: 'hidden'}],
+    {duration: 300, easing: 'ease'});
+  animation.onfinish = drawPreview;
 };
 new MutationObserver(drawPreview).observe($('desc'), {childList: true});
 new ResizeObserver(() => {
