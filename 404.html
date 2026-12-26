@@ -13,6 +13,19 @@
 body{background:var(--brand);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 main{max-width:430px;min-height:100dvh;margin:auto;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 .stage{flex:1;display:flex;align-items:center;padding:24px 0}
+#profile,#profileSkeleton{width:100%;background:var(--card);border-radius:32px;padding:24px}
+.p-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.p-head h1{display:flex;align-items:center;gap:6px;min-width:0;margin:0;font-size:28px}
+.p-head .badge{width:24px;height:24px}
+.p-info{display:flex;gap:16px;margin-top:16px}
+.p-info .avatar{width:86px;height:86px;border-radius:9px}
+.p-right{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.p-right>b{font-size:17px;overflow-wrap:anywhere}
+.p-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.p-stats div{background:#f2f2f7;border-radius:9px;padding:5px 8px}
+.p-stats b{display:block;font-size:15px}
+.p-stats span{display:block;font-size:13px;color:#8a8a8e;white-space:nowrap}
+#profile #preview{margin-top:16px;font-size:13px;line-height:1.4;color:#8a8a8e}
 #card,#skeleton{width:100%;background:var(--card);border-radius:32px;padding:16px}
 header{display:flex;align-items:center;gap:11px;margin-bottom:16px}
 .avatar,.logo{display:block;width:40px;height:40px;border-radius:11px;flex:none}
@@ -94,6 +107,24 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
   <i class="sk line" style="width:65%"></i>
   <i class="sk line" style="width:30%;height:12px;margin-top:12px"></i>
  </div>
+ <div id="profileSkeleton" role="status" aria-label="Profil yükleniyor" hidden>
+  <div class="p-head"><i class="sk" style="width:50%;height:32px"></i><i class="sk logo"></i></div>
+  <div class="p-info"><i class="sk avatar"></i><div class="p-right"><i class="sk" style="width:70%;height:20px"></i><div class="p-stats"><i class="sk" style="height:43px"></i><i class="sk" style="height:43px"></i><i class="sk" style="height:43px"></i></div></div></div>
+  <i class="sk" style="width:65%;height:14px;margin-top:16px"></i>
+ </div>
+ <article id="profile" hidden>
+  <div class="p-head"><h1 id="username"></h1></div>
+  <div class="p-info">
+   <img class="avatar" id="picture" alt="">
+   <div class="p-right"><b id="fullName"></b>
+    <div class="p-stats">
+     <div><b id="routesCount"></b><span data-t="routes"></span></div>
+     <div><b id="followersCount"></b><span data-t="followers"></span></div>
+     <div><b id="followingCount"></b><span data-t="following"></span></div>
+    </div>
+   </div>
+  </div>
+ </article>
  <article id="card" hidden>
   <header>
    <img class="avatar" id="avatar" alt="">
@@ -112,10 +143,12 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 <script>
 const $ = id => document.getElementById(id);
 // /route/ROUTE_ID, or ?id=ROUTE_ID for local testing
+// /user/profile/USER_ID shows a profile, anything else a route
+const userId = location.pathname.match(/^\/user\/profile\/([^/]+)/)?.[1];
 const id = location.pathname.match(/^\/route\/([^/]+)/)?.[1]
   || new URLSearchParams(location.search).get('id');
 const NOT_FOUND = 'notFound';
-let map;
+let map, user;
 
 const TEXT = {
   tr: {like:'beğeni', likes:'beğeni', comment:'yorum', comments:'yorum', today:'Bugün',
@@ -166,6 +199,7 @@ function applyLanguage(){
   document.querySelectorAll('#lang button').forEach(b =>
     b.setAttribute('aria-pressed', b.dataset.lang === lang));
   if (errorKey) $('status').textContent = TEXT[lang][errorKey];
+  if (user) return showProfileText();
   if (!route) return;
 
   const {data: r, desc} = route, t = TEXT[lang];
@@ -309,7 +343,68 @@ function drawMap(pins){
     </svg>`})}).addTo(map));
 }
 
+function showProfileText(){
+  const t = TEXT[lang], words = {
+    tr: {routes:'Rotalar', followers:'Takipçi', following:'Takip'},
+    en: {routes:'Routes', followers:'Followers', following:'Following'}
+  }[lang];
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = words[e.dataset.t]);
+  const bio = user.bio || '', from = code(user.bioOriginalLanguage);
+  $('desc').textContent = bio;
+  $('meta').textContent = '';
+  if (bio.trim() && from && from !== lang) addTranslation([['desc', bio]], lang);
+}
+
+function renderProfile(u){
+  user = u;
+  $('username').textContent = u.username || '';
+  if (Object.hasOwn(BADGES, u.role)) {
+    const badge = new Image();
+    badge.className = 'badge';
+    badge.src = BADGES[u.role];
+    badge.alt = u.role === 'PREMIUM' ? 'Premium' : 'Enterprise';
+    $('username').append(badge);
+  }
+  // Same logo as the route card, except on the official account
+  const logo = $('card').querySelector('header .logo').cloneNode();
+  logo.hidden = u.id === '684c47f5e9493fc5bcd561d1';
+  $('profile').querySelector('.p-head').append(logo);
+  const fallback = 'data:image/svg+xml,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#e5e5ea"/><circle cx="20" cy="15" r="5" fill="#8e8e93"/><path d="M10 30c0-5 4.5-8 10-8s10 3 10 8z" fill="#8e8e93"/></svg>');
+  $('picture').onerror = () => { $('picture').onerror = null; $('picture').src = fallback; };
+  $('picture').src = u.picture || fallback;
+  $('fullName').textContent = [u.firstName, u.lastName].filter(Boolean).join(' ');
+  ['routesCount', 'followersCount', 'followingCount'].forEach(k => $(k).textContent = u[k] ?? 0);
+  document.title = (u.username || 'Profil') + ' · RouteMe';
+  $('profileSkeleton').hidden = true;
+  $('profile').hidden = false;
+  applyLanguage();
+}
+
+function loadProfile(){
+  $('skeleton').hidden = true;
+  $('profileSkeleton').hidden = false;
+  // The bio reuses the description's "more" and translation parts
+  $('profile').append($('desc'), $('preview'), $('meta'));
+  fetch('https://routeme-proxy.routeme-developer.workers.dev/user/profile/' + encodeURIComponent(userId))
+    .then(res => {
+      if (!res.ok) throw Object.assign(new Error(res.status), {status: res.status});
+      return res.json();
+    })
+    .then(renderProfile)
+    .catch(e => {
+      console.error(e);
+      const key = e.status === 404 ? 'profileNotFound' : 'profileError';
+      TEXT.tr.profileNotFound = 'Profil bulunamadı. Bağlantıyı kontrol edin.';
+      TEXT.tr.profileError = 'Profil yüklenemedi. Sayfayı yenileyin.';
+      TEXT.en.profileNotFound = 'Profile not found. Check the link.';
+      TEXT.en.profileError = 'Could not load the profile. Refresh the page.';
+      fail(key);
+    });
+}
+
 function fail(key){
+  $('profile').hidden = $('profileSkeleton').hidden = true;
   errorKey = key;
   $('card').hidden = true;
   $('skeleton').hidden = true;
@@ -324,7 +419,8 @@ document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
 });
 applyLanguage();
 
-if (!id) fail(NOT_FOUND);
+if (userId) loadProfile();
+else if (!id) fail(NOT_FOUND);
 else fetch('https://routeme-proxy.routeme-developer.workers.dev/routes/' + encodeURIComponent(id))
   .then(res => {
     if (!res.ok) throw Object.assign(new Error(res.status), {status: res.status});
