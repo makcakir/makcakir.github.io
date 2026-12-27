@@ -107,6 +107,9 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
   main:has(#skeleton:not([hidden])) .stage{align-items:flex-start}
   main:has(#skeleton:not([hidden])) :is(#skeleton,#stepsSkeleton){width:calc(50% - 8px)}
 }
+.stage:has(#failImage:not([hidden])){flex-direction:column;justify-content:center;gap:24px}
+#failImage{width:min(1000px,calc(100vw - 24px));max-width:none;height:auto;align-self:center;flex:none}
+#status{display:none!important}
 [hidden]{display:none!important}
 #lang{position:relative}
 #lang::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:40px;border-radius:99px;background:var(--brand);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
@@ -131,6 +134,7 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 </div></div>
 <main>
 <div class="stage">
+ <img id="failImage" alt="RouteMe" data-src="/app-preview.webp" width="2000" height="658" style="order:1" hidden>
  <p id="status" role="status" hidden></p>
  <div id="skeleton" role="status" aria-label="Rota yükleniyor">
   <header>
@@ -534,6 +538,8 @@ function loadProfile(){
 }
 
 function fail(key){
+  $('failImage').src = $('failImage').dataset.src;
+  $('failImage').hidden = false;
   $('profile').hidden = $('profileSkeleton').hidden = true;
   errorKey = key;
   $('card').hidden = true;
