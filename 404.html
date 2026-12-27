@@ -136,8 +136,18 @@ main:has(#failImage:not([hidden])){min-height:0}
 #steps{overflow-x:hidden;margin-right:-16px}
 .shots{margin-right:0}
 .step>b,.step .address,.step .note{margin-right:16px}
-body>.get{padding:32px 24px 0}
 main{min-height:0!important}
+/* restyle */
+main{min-height:0!important;padding-bottom:0}
+.stage{padding:24px 0}
+#download{padding:8px 16px max(40px,env(safe-area-inset-bottom));gap:16px;color:#fff;font-size:15px;line-height:1.35}
+#download .get,#download .why,#download .features h3{font-family:inherit;font-weight:700;letter-spacing:normal}
+#download .get,#download .why{font-size:22px;line-height:1.25;margin:0;color:#fff}
+#download .why{margin-top:24px}
+#download .features{gap:16px}
+#download .features div{padding:24px 16px;color:#000}
+#download .features h3{font-size:15px;margin:12px 0 4px}
+#download .features p{font-size:15px;line-height:1.35}
 </style>
 </head>
 <body>
@@ -148,7 +158,6 @@ main{min-height:0!important}
   <button type="button" data-lang="tr">TR</button>
  </div>
 </div></div>
-<h2 class="get" id="getTitle" data-d="get"></h2>
 <main>
 <div class="stage">
  <img id="failImage" alt="RouteMe" data-src="/app-preview.webp" width="2000" height="658" style="order:1" hidden>
@@ -214,6 +223,7 @@ main{min-height:0!important}
 </div>
 </main>
 <section id="download">
+ <h2 class="get" id="getTitle" data-d="get"></h2>
  <p data-d="intro"></p>
  <div class="stores">
   <a class="store" href="https://apps.apple.com/us/app/routeme-discover-your-city/id6745787636" target="_blank" rel="noopener"><img src="https://routeme.io/button-appleappstore-black.png" alt="App Store"></a>
@@ -677,7 +687,7 @@ new ResizeObserver(() => {
   // When nothing loads, the title goes above the app preview image
   const image = document.getElementById('failImage');
   if (!image) return;
-  const moveTitle = () => { if (!image.hidden) image.parentElement.prepend(document.getElementById('getTitle')); };
+  const moveTitle = () => {};
   new MutationObserver(moveTitle).observe(image, {attributeFilter: ['hidden']});
   moveTitle();
 })();
