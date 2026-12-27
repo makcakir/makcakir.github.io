@@ -24,8 +24,8 @@ main{max-width:430px;min-height:100dvh;margin:auto;display:flex;flex-direction:c
 .p-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .p-stats div{background:#f2f2f7;border-radius:9px;padding:5px 8px}
 .p-stats b{display:block;font-size:15px}
-.p-stats span{display:block;font-size:13px;color:#8a8a8e;white-space:nowrap}
-#profile #preview{margin-top:16px;font-size:13px;line-height:1.4;color:#8a8a8e}
+.p-stats span{display:block;font-size:13px;color:#8e8e93;white-space:nowrap}
+#profile #preview{margin-top:16px;font-size:13px;line-height:1.4;color:#8e8e93}
 #card,#skeleton{width:100%;background:var(--card);border-radius:32px;padding:16px}
 header{display:flex;align-items:center;gap:11px;margin-bottom:16px}
 .avatar,.logo{display:block;width:40px;height:40px;border-radius:11px;flex:none}
@@ -65,7 +65,7 @@ h1{font-size:22px;margin-top:18px;overflow-wrap:anywhere}
 .brand{display:flex;align-items:center;gap:10px;color:var(--brand);font:800 24px Sansita,Georgia,serif;text-decoration:none}
 .brand img{width:40px;height:40px;padding:8px;border-radius:10px;background:var(--brand)}
 #lang{display:flex;gap:2px;padding:3px;border:1px solid #333;border-radius:99px;background:#222}
-#lang button{border:0;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:700;background:none;color:#8a8a8e;cursor:pointer}
+#lang button{border:0;border-radius:99px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:700;background:none;color:#8e8e93;cursor:pointer}
 #lang button[aria-pressed="true"]{background:var(--brand);color:#fff}
 main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 #desc{display:none!important}
@@ -92,7 +92,7 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 .shots::-webkit-scrollbar{display:none}
 #stepsCard,#stepsSkeleton{container-type:inline-size}
 .shots img{width:calc((100cqw - 8px) * 320 / 972);height:calc((100cqw - 8px) * 320 / 972);flex:none;object-fit:cover;border-radius:14px;background:#f2f2f7}
-.step .note{font-size:14px;color:#8a8a8e;margin-top:12px;cursor:pointer}
+.step .note{font-size:14px;color:#8e8e93;margin-top:12px;cursor:pointer}
 .step .note.open{white-space:pre-line;overflow-wrap:anywhere}
 #stepsCard,#stepsSkeleton{display:flex;flex-direction:column;overflow:hidden}
 #stepsSkeleton{width:100%;background:#fff;border-radius:32px;padding:16px}
@@ -116,6 +116,9 @@ main{min-height:calc(100dvh - 81px - env(safe-area-inset-top));padding-top:0}
 #lang button:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){#lang::before,#lang button{transition:none}}
 .avatar.sk{border:0}
+#steps{overflow-x:hidden;margin-right:-16px}
+.shots{margin-right:0}
+.step>b,.step .address,.step .note{margin-right:16px}
 </style>
 </head>
 <body>
