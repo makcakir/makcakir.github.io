@@ -136,6 +136,8 @@ main:has(#failImage:not([hidden])){min-height:0}
 #steps{overflow-x:hidden;margin-right:-16px}
 .shots{margin-right:0}
 .step>b,.step .address,.step .note{margin-right:16px}
+body>.get{padding:32px 24px 0}
+main{min-height:0!important}
 </style>
 </head>
 <body>
@@ -146,6 +148,7 @@ main:has(#failImage:not([hidden])){min-height:0}
   <button type="button" data-lang="tr">TR</button>
  </div>
 </div></div>
+<h2 class="get" id="getTitle" data-d="get"></h2>
 <main>
 <div class="stage">
  <img id="failImage" alt="RouteMe" data-src="/app-preview.webp" width="2000" height="658" style="order:1" hidden>
@@ -211,7 +214,6 @@ main:has(#failImage:not([hidden])){min-height:0}
 </div>
 </main>
 <section id="download">
- <h2 class="get" id="getTitle" data-d="get"></h2>
  <p data-d="intro"></p>
  <div class="stores">
   <a class="store" href="https://apps.apple.com/us/app/routeme-discover-your-city/id6745787636" target="_blank" rel="noopener"><img src="https://routeme.io/button-appleappstore-black.png" alt="App Store"></a>
