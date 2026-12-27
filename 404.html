@@ -340,7 +340,22 @@ function renderSteps(steps){
       .forEach(m => text = text.replaceAll('@' + m.id, () => '@' + m.username));
     if (text) {
       const note = make('p', 'note', text);
-      note.onclick = () => note.classList.toggle('open');
+      let open = false;
+      note.onclick = () => {
+        const from = note.offsetHeight;
+        note.getAnimations().forEach(a => a.cancel());
+        open = !open;
+        note.classList.add('open'); // measure and animate with the full text
+        const full = note.offsetHeight;
+        note.classList.toggle('open', open);
+        const to = note.offsetHeight;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        note.classList.add('open');
+        const animation = note.animate(
+          [{height: from + 'px', overflow: 'hidden'}, {height: (open ? full : to) + 'px', overflow: 'hidden'}],
+          {duration: 300, easing: 'ease'});
+        animation.onfinish = () => note.classList.toggle('open', open);
+      };
       item.append(note);
     }
     return item;
