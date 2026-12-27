@@ -265,7 +265,13 @@ function applyLanguage(){
     ago(r.publishedAt || r.createdAt)].filter(Boolean).join(' | ');
 
   // Offer translation only for text written in another language
-  const fields = [['desc', desc, r.descriptionOriginalLanguage], ['title', r.title, r.titleOriginalLanguage]]
+  const stepFields = (r.steps || []).map((s, i) => {
+    const note = $('stepNote' + i);
+    if (note) note.textContent = note.dataset.text; // back to the original
+    return ['stepNote' + i, note?.dataset.text, s.descriptionOriginalLanguage];
+  });
+  const fields = [['desc', desc, r.descriptionOriginalLanguage],
+    ['title', r.title, r.titleOriginalLanguage], ...stepFields]
     .filter(([, text, from]) => text && text.trim() && from && code(from) !== lang);
   if (fields.length) addTranslation(fields, lang);
 }
@@ -340,6 +346,8 @@ function renderSteps(steps){
       .forEach(m => text = text.replaceAll('@' + m.id, () => '@' + m.username));
     if (text) {
       const note = make('p', 'note', text);
+      note.id = 'stepNote' + i;
+      note.dataset.text = text;
       let open = false;
       note.onclick = () => {
         const from = note.offsetHeight;
